@@ -5,6 +5,7 @@
 #include "Sensor.h"
 #include "SensorDevices.h"
 #include "SensorHLKLD2420.h"
+#include "SensorHKLD2412.h"
 #include "SensorMR24xxB1.h"
 #include "SensorOPT300x.h"
 #include "SensorVEML7700.h"
@@ -40,6 +41,8 @@ void Presence::savePower()
 #ifdef HF_POWER_PIN
     if (ParamPM_HfPresence == VAL_PM_PS_Hf_HLKLD2420)
         static_cast<SensorHLKLD2420 *>(mPresenceSensor)->switchPower(false);
+    if (ParamPM_HfPresence == VAL_PM_PS_Hf_HKLD2412)
+        static_cast<SensorHKLD2412 *>(mPresenceSensor)->switchPower(false);
 #endif
 }
 
@@ -48,6 +51,8 @@ bool Presence::restorePower()
 #ifdef HF_POWER_PIN
     if (ParamPM_HfPresence == VAL_PM_PS_Hf_HLKLD2420)
         static_cast<SensorHLKLD2420 *>(mPresenceSensor)->switchPower(true);
+    if (ParamPM_HfPresence == VAL_PM_PS_Hf_HKLD2412)
+        static_cast<SensorHKLD2412 *>(mPresenceSensor)->switchPower(true);
 #endif
 
     return true;
@@ -113,6 +118,8 @@ void Presence::showHelp()
 #ifdef HF_POWER_PIN
     if (ParamPM_HfPresence == VAL_PM_PS_Hf_HLKLD2420)
         static_cast<SensorHLKLD2420 *>(mPresenceSensor)->showHelp();
+    if (ParamPM_HfPresence == VAL_PM_PS_Hf_HKLD2412)
+        static_cast<SensorHKLD2412 *>(mPresenceSensor)->showHelp();
 #endif
 }
 
@@ -182,6 +189,8 @@ bool Presence::processCommand(const std::string iCmd, bool iDebugKo)
 #ifdef HF_POWER_PIN
         if (ParamPM_HfPresence == VAL_PM_PS_Hf_HLKLD2420)
             lResult = static_cast<SensorHLKLD2420 *>(mPresenceSensor)->processCommand(iCmd, iDebugKo);
+        if (ParamPM_HfPresence == VAL_PM_PS_Hf_HKLD2412)
+            lResult = static_cast<SensorHKLD2412 *>(mPresenceSensor)->processCommand(iCmd, iDebugKo);
 #endif
     }
 
@@ -230,6 +239,10 @@ void Presence::processInputKo(GroupObject &iKo)
                     logDebugP("Start calibration for HLKLD2420");
                     static_cast<SensorHLKLD2420 *>(mPresenceSensor)->forceCalibration();
                     break;
+                case VAL_PM_PS_Hf_HKLD2412:
+                    logDebugP("Start calibration for HKLD2412");
+                    static_cast<SensorHKLD2412 *>(mPresenceSensor)->forceCalibration();
+                    break;
                 default:
                     break;
             }
@@ -266,9 +279,19 @@ void Presence::processInputKo(GroupObject &iKo)
                     logDebugP("Hard reset LD2420");
                     static_cast<SensorHLKLD2420 *>(mPresenceSensor)->rebootSensorHard();
                     break;
+                case VAL_PM_PS_Hf_HKLD2412:
+                    logDebugP("Hard reset HKLD2412");
+                    static_cast<SensorHKLD2412 *>(mPresenceSensor)->rebootSensorHard();
+                    break;
                 default:
                     break;
             }
+#endif
+            break;
+        case PM_KoHfBluetooth:
+#ifdef HF_POWER_PIN
+            if (ParamPM_HfPresence == VAL_PM_PS_Hf_HKLD2412)
+                static_cast<SensorHKLD2412 *>(mPresenceSensor)->setBluetooth(iKo.value(getDPT(VAL_DPT_1)));
 #endif
             break;
         case PM_KoLEDMove:
@@ -317,6 +340,10 @@ void Presence::startSensors()
 
             mPresenceSensor = openknxSensorDevicesModule.factory(SENS_HLKLD2420, MeasureType::Pres);
             // static_cast<SensorHLKLD2420 *>(mPresenceSensor)->defaultSensorParameters(ParamPM_HfSensitivity, ParamPM_HfDelayTime, ParamPM_HfRangeGateMin, ParamPM_HfRangeGateMax);
+            break;
+        case VAL_PM_PS_Hf_HKLD2412:
+            logDebugP("Using HF sensor HKLD2412");
+            mPresenceSensor = openknxSensorDevicesModule.factory(SENS_HKLD2412, MeasureType::Pres);
             break;
         default:
             break;
@@ -400,6 +427,8 @@ void Presence::switchHfSensor(bool iOn)
         case VAL_PM_PS_Hf_HLKLD2420:
             // HLK-LD2420 sensor does not always connect correctly after power cycle,
             // let's keep it always on for now
+            break;
+        case VAL_PM_PS_Hf_HKLD2412:
             break;
         default:
             break;
@@ -545,6 +574,7 @@ void Presence::processHardwarePresence()
                     }
                 }
                 break;
+            case VAL_PM_PS_Hf_HKLD2412:
             case VAL_PM_PS_Hf_HLKLD2420:
                 if (openknxSensorDevicesModule.measureValue(MeasureType::Pres, lValue) && lValue != mPresenceCombined)
                 {

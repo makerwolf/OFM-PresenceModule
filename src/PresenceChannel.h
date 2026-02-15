@@ -131,6 +131,7 @@
 // #define VAL_PM_PS_Pir_Digital 1
 #define VAL_PM_PS_Hf_MR24xxB1 2
 #define VAL_PM_PS_Hf_HLKLD2420 3
+#define VAL_PM_PS_Hf_HKLD2412 4
 // #define VAL_PM_PS_Hf_HLKLD2420_Pir_Digital 4
 // #define VAL_PM_PS_Hf_HLKLD2420_Pir_Analog 5
 
