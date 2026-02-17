@@ -5,6 +5,7 @@
 #include "Sensor.h"
 #include "SensorDevices.h"
 #include "SensorHLKLD2420.h"
+#include "SensorLD2412.h"
 #include "SensorMR24xxB1.h"
 #include "SensorOPT300x.h"
 #include "SensorVEML7700.h"
@@ -248,6 +249,10 @@ void Presence::processInputKo(GroupObject &iKo)
                     logDebugP("Hard reset LD2420");
                     static_cast<SensorHLKLD2420 *>(mPresenceSensor)->rebootSensorHard();
                     break;
+                case VAL_PM_PS_Hf_LD2412:
+                    logDebugP("Soft reset LD2412");
+                    static_cast<SensorLD2412 *>(mPresenceSensor)->rebootSensorSoft();
+                    break;
                 default:
                     break;
             }
@@ -305,6 +310,11 @@ void Presence::startSensors()
 
             mPresenceSensor = openknxSensorDevicesModule.factory(SENS_HLKLD2420, MeasureType::Pres);
             // static_cast<SensorHLKLD2420 *>(mPresenceSensor)->defaultSensorParameters(ParamPM_HfSensitivity, ParamPM_HfDelayTime, ParamPM_HfRangeGateMin, ParamPM_HfRangeGateMax);
+            break;
+        case VAL_PM_PS_Hf_LD2412:
+            logDebugP("Using HF sensor LD2412");
+
+            mPresenceSensor = openknxSensorDevicesModule.factory(SENS_HKLD2412, MeasureType::Pres);
             break;
         default:
             break;
@@ -565,6 +575,42 @@ void Presence::processHardwarePresence()
                         lMove = (mDistance > 0.0);
                         GroupObject &lKo = knx.getGroupObject(PM_KoMoveSpeedOut);
                         lKo.value(mDistance, getDPT(VAL_DPT_14));
+                    }
+                    if (delayCheck(mPresenceDelay, 500) && lMove != mMove) {
+                        mMove = lMove;
+                        mPresenceDelay = millis();
+                        processLED(mMove > 0, CallerMove);
+                        bool lLastValue = knx.getGroupObject(PM_KoMoveOut).value(getDPT(VAL_DPT_1));
+                        if (lLastValue != mMove)
+                            knx.getGroupObject(PM_KoMoveOut).value(mMove, getDPT(VAL_DPT_1));
+                        if (mMove > 0) 
+                            MoveTriggerHF = true;
+                    }
+                }
+                break;
+            case VAL_PM_PS_Hf_LD2412:
+                if (openknxSensorDevicesModule.measureValue(MeasureType::Pres, lValue) && lValue != mPresenceCombined)
+                {
+                    mPresenceCombined = lValue;
+                    bool lPresence = lValue == 1;
+                    if (lPresence != mPresence)
+                    {
+                        mPresence = lPresence;
+                        processLED(mPresence, CallerPresence);
+                        knx.getGroupObject(PM_KoPresenceOut).value(mPresence, getDPT(VAL_DPT_1));
+                        if (mPresence)
+                            PresenceTrigger = true;
+                    }
+                }
+                if (openknxSensorDevicesModule.measureValue(MeasureType::Distance, lValue))
+                {
+                    bool lMove = false;
+                    if (mDistance != lValue)
+                    {
+                        mDistance = lValue;
+                        lMove = (mDistance > 0.0);
+                        GroupObject &lKo = knx.getGroupObject(PM_KoMoveSpeedOut);
+                        lKo.value(mDistance / 100.0, getDPT(VAL_DPT_14));  // Convert cm to m
                     }
                     if (delayCheck(mPresenceDelay, 500) && lMove != mMove) {
                         mMove = lMove;
